@@ -71,7 +71,7 @@ def start(stage, folder, device):
     return attach(model) if stage == "lora" else model
 
 
-def fit(stage, folder, device, data, dev, teacher=None):
+def fit(stage, folder, device, data, dev, teacher=None, *, progress=None):
     model = start(stage, folder, device)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=STAGES[stage])
@@ -105,6 +105,14 @@ def fit(stage, folder, device, data, dev, teacher=None):
                     best = val
                     best_step = step
                     save(model, path)
+            if progress is not None:
+                progress(
+                    stage,
+                    step,
+                    STAGES[stage],
+                    row["train_objective"],
+                    row.get("dev_ce"),
+                )
             print(json.dumps(row, allow_nan=False), file=log)
     model = restore(start(stage, folder, device), path)
     stats = score(model, dev)
@@ -124,10 +132,11 @@ def pairs(rows, abc):
     return tuple(zip(*mapping))
 
 
-def run(folder, device):
+def run(folder, device, *, progress=None):
+    """可选 progress(phase, step, lr, loss, dev_loss) 在每次更新后执行，step 从每阶段的 1 开始。"""
     rows, dev, abc, data_hash = corpus()
     folder.mkdir(parents=True, exist_ok=False)
-    base = train(folder / "base", device)
+    base = train(folder / "base", device, progress=progress)
     model = reload_best(folder / "base", device)
     data = examples(rows, abc, device)
     validation = examples(dev, abc, device)
@@ -151,14 +160,20 @@ def run(folder, device):
     teacher = None
     for stage in STAGES:
         current, stats = fit(
-            stage, folder, device, data, validation, teacher if stage == "kd" else None
+            stage,
+            folder,
+            device,
+            data,
+            validation,
+            teacher if stage == "kd" else None,
+            progress=progress,
         )
         if stage == "sft":
             teacher = current
         report["runs"][stage] = stats
         print(stage, stats)
     animals, sounds = pairs(rows, abc)
-    head = fit_projection(model, animals, device)
+    head = fit_projection(model, animals, device, progress=progress)
     save(head, folder / "visual.safetensors")
     report["visual"] = evaluate_projection(model, head, animals, sounds, abc, device)
     print("visual", report["visual"])

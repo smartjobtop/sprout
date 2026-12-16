@@ -159,7 +159,7 @@ def _restore(folder, device):
     return model.to(device).eval()
 
 
-def train(folder, device="cpu", steps=120, peak=0.0005):
+def train(folder, device="cpu", steps=120, peak=0.0005, *, progress=None):
     if steps not in (40, 120, 240) or peak not in (0.00015, 0.0003, 0.0005):
         raise ValueError("请选择本课支持的训练步数和峰值学习率")
     train_rows, dev_rows, alphabet, data_hash = corpus()
@@ -216,6 +216,14 @@ def train(folder, device="cpu", steps=120, peak=0.0005):
                         if k != "lm_head.weight"
                     }
                     save_file(state, str(folder / "best.safetensors"))
+            if progress is not None:
+                progress(
+                    "pretrain",
+                    step,
+                    lr,
+                    point["loss"],
+                    point.get("dev", {}).get("loss"),
+                )
             print(json.dumps(point, allow_nan=False), file=log, flush=True)
     restored = _restore(folder, device)
     selected = measure(restored, dev_ids)

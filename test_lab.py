@@ -67,7 +67,24 @@ class AdvancedLessons(unittest.TestCase):
     def test_end_to_end_and_mismatched_files(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "lesson"
-            report = run(path, "cpu")
+            events = []
+            report = run(path, "cpu", progress=lambda *args: events.append(args))
+            self.assertEqual(
+                [(e[0], e[1]) for e in events],
+                [
+                    (stage, step)
+                    for stage, limit in [
+                        ("pretrain", 120),
+                        ("sft", 100),
+                        ("lora", 100),
+                        ("hard", 100),
+                        ("kd", 100),
+                        ("visual", 160),
+                    ]
+                    for step in range(1, limit + 1)
+                ],
+            )
+            self.assertEqual(sum(e[4] is not None for e in events), 52)
             self.assertGreater(
                 report["runs"]["sft"]["exact"], report["base_prompt"]["exact"]
             )

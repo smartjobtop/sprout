@@ -95,3 +95,22 @@ python -m unittest -v
 ## 来源和许可
 
 网络实现来自 [MiniMind 3](https://github.com/jingyaogong/minimind/blob/7ba28a9718f71705aa2201ac687aab55a0fa660e/model/model_minimind.py)，按固定提交原样保留。SmartJob 编写教学配置、中文合成样本、训练与推理程序、练习和测试。所有代码按 [Apache-2.0](LICENSE) 提供，详见 [NOTICE](NOTICE)。仓库不含预训练权重。
+
+## 在自己的程序中记录训练进度
+
+可以把回调传给 `sprout.lab.run`，每次更新后得到阶段、该阶段内的步号、当前学习率、训练目标值和可选的验证交叉熵。步号从 1 开始，每换一个阶段重新计数。默认共 680 次更新，每个语言模型每 10 步验证一次。视觉投影使用均方误差，最终单独做换图对照。
+
+```python
+from pathlib import Path
+import torch
+from sprout.lab import run
+
+def record(phase, step, lr, loss, dev_loss):
+    if step % 10 == 0:
+        print(phase, step, lr, loss, dev_loss)
+
+torch.set_num_threads(2)
+run(Path("runs/observed"), "cpu", progress=record)
+```
+
+回调只接收训练统计。它和训练在同一个进程执行，若回调抛出异常，实验会停止。
