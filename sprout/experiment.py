@@ -1,9 +1,11 @@
 """从一批句子到一个可以重新载入的检查点。无需下载模型。"""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 import torch
@@ -13,16 +15,16 @@ from .model_minimind import MiniMindConfig, MiniMindForCausalLM
 
 SEED = 39
 BATCH = 16
-CONFIG = dict(
-    hidden_size=128,
-    num_hidden_layers=2,
-    num_attention_heads=4,
-    num_key_value_heads=2,
-    vocab_size=64,
-    max_position_embeddings=64,
-    use_moe=False,
-    flash_attn=False,
-)
+CONFIG = {
+    "hidden_size": 128,
+    "num_hidden_layers": 2,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "vocab_size": 64,
+    "max_position_embeddings": 64,
+    "use_moe": False,
+    "flash_attn": False,
+}
 SAMPLES = Path(__file__).with_name("samples.json")
 PREFIX = "小猫来到森林，发出"
 
@@ -37,7 +39,28 @@ def corpus():
     if (
         (len(train), len(dev)) != (96, 16)
         or len(set(rows)) != len(rows)
-        or any(len(row) != 13 or row[6:9] != "，发出" for row in rows)
+        or any(
+            len(row) != 13
+            or row[0] != "小"
+            or row[2:4] != "来到"
+            or row[6:9] != "，发出"
+            or row[9] != row[10]
+            or row[-2:] != "声。"
+            for row in rows
+        )
+        or len({row[1] for row in train}) != 8
+        or len({row[1:6] for row in rows}) != len(rows)
+        or len({(row[1], row[9]) for row in rows}) != 8
+        or len({row[9] for row in rows}) != 8
+        or len({row[4:6] for row in rows}) != 16
+        or any(
+            set(Counter(row[1] for row in split).values()) != {expected}
+            for split, expected in [(train, 12), (dev, 2)]
+        )
+        or any(
+            set(Counter(row[4:6] for row in split).values()) != {expected}
+            for split, expected in [(train, 6), (dev, 1)]
+        )
         or len(alphabet) + 3 > CONFIG["vocab_size"]
         or set("".join(dev)) - set(alphabet)
     ):
@@ -90,7 +113,45 @@ def predict(model, alphabet, text):
     ]
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_run(folder):
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    _, _, abc, data_hash = corpus()
+    if (
+        report.get("data_sha256") != data_hash
+        or report.get("alphabet") != abc
+        or report.get("config") != CONFIG
+    ):
+        raise ValueError("训练配置、字表或数据已改变")
+    return report
+
+
 def reload_best(folder, device):
+    report = read_run(folder)
+    if report.get("weights_sha256"):
+        if report["weights_sha256"] != digest(folder / "best.safetensors"):
+            raise ValueError("权重与实验报告不匹配")
+    elif "format_version" in report:
+        raise ValueError("缺少权重摘要")
+    else:
+        import warnings
+
+        warnings.warn("旧版报告没有权重摘要，只能复核验证成绩", stacklevel=2)
+    model = _restore(folder, device)
+    if not report.get("weights_sha256"):
+        _, dev, abc, _ = corpus()
+        actual = measure(model, batch_ids(dev, abc, device))
+        if actual["hits"] != report["validation"]["hits"] or not math.isclose(
+            actual["loss"], report["validation"]["loss"], rel_tol=1e-4, abs_tol=1e-5
+        ):
+            raise ValueError("旧版验证成绩与权重不符")
+    return model
+
+
+def _restore(folder, device):
     model = initialize()
     state = load_file(str(folder / "best.safetensors"), device="cpu")
     state["lm_head.weight"] = state["model.embed_tokens.weight"]
@@ -109,19 +170,19 @@ def train(folder, device="cpu", steps=120, peak=0.0005):
     optimizer = torch.optim.AdamW(model.parameters(), lr=peak, weight_decay=0.01)
     folder.mkdir(parents=True, exist_ok=False)
     before = measure(model, dev_ids)
-    report = dict(
-        seed=SEED,
-        batch=BATCH,
-        steps=steps,
-        peak=peak,
-        config=CONFIG,
-        device=str(device),
-        data_sha256=data_hash,
-        alphabet=alphabet,
-        parameters=sum(p.numel() for p in model.parameters()),
-        initial=before,
-        prediction_before=predict(model, alphabet, PREFIX),
-    )
+    report = {
+        "seed": SEED,
+        "batch": BATCH,
+        "steps": steps,
+        "peak": peak,
+        "config": CONFIG,
+        "device": str(device),
+        "data_sha256": data_hash,
+        "alphabet": alphabet,
+        "parameters": sum(p.numel() for p in model.parameters()),
+        "initial": before,
+        "prediction_before": predict(model, alphabet, PREFIX),
+    }
     best = math.inf
     with (folder / "curve.jsonl").open("x", encoding="utf-8") as log:
         for step in range(1, steps + 1):
@@ -138,7 +199,7 @@ def train(folder, device="cpu", steps=120, peak=0.0005):
                 model.parameters(), 1.0, error_if_nonfinite=True
             )
             optimizer.step()
-            point = dict(step=step, lr=lr, loss=loss.item())
+            point = {"step": step, "lr": lr, "loss": loss.item()}
             if step % 10 == 0:
                 dev = measure(model, dev_ids)
                 point["dev"] = dev
@@ -156,11 +217,13 @@ def train(folder, device="cpu", steps=120, peak=0.0005):
                     }
                     save_file(state, str(folder / "best.safetensors"))
             print(json.dumps(point, allow_nan=False), file=log, flush=True)
-    restored = reload_best(folder, device)
+    restored = _restore(folder, device)
     selected = measure(restored, dev_ids)
     if not math.isclose(selected["loss"], best, rel_tol=1e-4, abs_tol=1e-5):
         raise RuntimeError("重新载入后验证损失不一致")
     report.update(
+        format_version=2,
+        weights_sha256=digest(folder / "best.safetensors"),
         validation=selected,
         prefix=PREFIX,
         prediction_after=predict(restored, alphabet, PREFIX),

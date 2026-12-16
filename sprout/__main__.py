@@ -1,9 +1,11 @@
 """运行 python -m sprout --help 查看参数。"""
+
 import argparse
-import json
 from pathlib import Path
+
 import torch
-from .experiment import train, predict, corpus, reload_best, PREFIX
+
+from .experiment import PREFIX, corpus, predict, reload_best, train
 
 
 def main():
@@ -22,15 +24,12 @@ def main():
         parser.error("当前环境没有可用 CUDA，请检查安装或明确选择 --device cpu")
     torch.set_num_threads(2)
     if args.predict is not None:
-        _, _, alphabet, digest = corpus()
+        _, _, alphabet, _ = corpus()
         path = args.out / "report.json"
         if not path.is_file() or not (args.out / "best.safetensors").is_file():
             parser.error("请先完成一次训练，再指定对应的 --out")
-        report = json.loads(path.read_text(encoding="utf-8"))
-        if report["data_sha256"] != digest or report["alphabet"] != alphabet:
-            parser.error("训练字表或数据已改变")
-        model = reload_best(args.out, args.device)
         try:
+            model = reload_best(args.out, args.device)
             result = predict(model, alphabet, args.predict)
         except ValueError as error:
             parser.error(str(error))
