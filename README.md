@@ -116,3 +116,20 @@ run(Path("runs/observed"), "cpu", progress=record)
 回调只接收训练统计。它和训练在同一个进程执行，若回调抛出异常，实验会停止。
 
 [混合训练加练](LESSONS.md#replay) · [训练与复验源码](sprout/replay.py)
+
+## 两个尺寸与三种精度的对照
+
+[密度实验代码](sprout/density.py)固定同一批合成样本，比较单层宽 32 和 64。每个尺寸各跑直接监督、只学教师分布、硬标签与教师分布各占一半三条路线。后两条的温度为 2。用两种回答格式的平均验证损失选取学生权重。
+
+每条路线可比较 FP32、INT8、INT4。后两者只量化注意力和前馈的线性层，每个输出通道使用一个刻度。INT4 每字节两个权重。前向时解包并还原为浮点再计算，延迟包含解包开销，无原生低位矩阵乘加速。计时需要 CUDA。
+
+已有密度实验包时可在解压目录的上层使用下列代码。模型名由 direct、soft、hybrid 加宽度组成，末尾是位宽。先核对实验包摘要，再按清单读取文件。
+
+```python
+from pathlib import Path
+from sprout.density import reload
+
+model = reload("direct32", 4, Path("scale/direct32_4.safetensors"))
+```
+
+从源码研究实验时，依次阅读 fit 中的监督损失、PackedLinear 的存储方式和 measure 的计时区间。run(folder, "cuda", progress) 需要一个尚未创建的输出目录，回调依次收到阶段、步、学习率、损失、可选验证损失。训练输出的原始学生文件可用 variant 和 serialize 生成各位宽文件。请把独立评估材料与训练程序分开。
