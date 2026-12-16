@@ -1,0 +1,12 @@
+.venv/
+.env*
+__pycache__/
+*.py[cod]
+.DS_Store
+*.safetensors
+*.pt
+*.pth
+*.key
+*.pem
+.ruff_cache/
+runs/

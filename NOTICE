@@ -1,0 +1,11 @@
+SmartJob Sprout
+Copyright 2026 SmartJob contributors
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This project includes MiniMind by jingyaogong and contributors (Apache-2.0).
+sprout/model_minimind.py is an unmodified copy of model/model_minimind.py.
+https://github.com/jingyaogong/minimind/tree/7ba28a9718f71705aa2201ac687aab55a0fa660e
+SHA-256 333fd29bf3b25009542fad58a304b00a214fbadc0a379b669e1130e68d1cae53
+
+SmartJob supplies the synthetic teaching examples, training and validation
+workflow, and lessons. No upstream dataset or trained weights are included.
