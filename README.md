@@ -114,3 +114,5 @@ run(Path("runs/observed"), "cpu", progress=record)
 ```
 
 回调只接收训练统计。它和训练在同一个进程执行，若回调抛出异常，实验会停止。
+
+[混合训练加练](LESSONS.md#replay) · [训练与复验源码](sprout/replay.py)
