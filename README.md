@@ -148,3 +148,34 @@ model = reload("direct32", 4, Path("scale/direct32_4.safetensors"))
 `python -m unittest test_hand -v` 检查基础实现。核心网络只依赖 PyTorch。第 20 个实验和 `python -m sprout.hand.train` 会用上文 MiniMind 3 作为参考实现。两者共享参数命名，实验把同一组参数放进两份实现，比较验证集上的 logits。拿到工厂基础档权重后可运行 `python -m sprout.hand.train --weights best.safetensors`，请先独立核对工单上的文件摘要。此命令只做复验。
 
 训练入口是 train.py 的 run，由工厂在一张自有 CUDA 卡上调用。四档共用字符编码、批次顺序和预算，分别初始化。只保存基础档检查点。1M、10M、50M 是近似名称，后面三档仅作容量实验。合成短句的分数不能代表通用问答能力。
+
+## 模型工程实验 · 75–154
+
+在仓库根目录运行，建议 Python 3.11 或 3.12。八十个小实验只用标准库，每行依次输出输入、中间值和结果。编辑 [studio](sprout/studio) 中对应函数或输入列表，即可复算。数值例子和模拟场景不代表设备测试、训练成绩或业务承诺。
+
+```bash
+python -m sprout.studio 75
+python -m sprout.studio --all --json
+python -m unittest -v test_studio.LessonTest
+```
+
+| 编号 | 模块 |
+|---|---|
+|75–84|[数据、稳定性、恢复游标](sprout/studio/data.py)|
+|85–94|[监督信号、偏好和奖励](sprout/studio/alignment.py)|
+|95–104|[图块、投影与图文对齐](sprout/studio/vision.py)|
+|105–114|[专家、窗口与分片](sprout/studio/scale.py)|
+|115–124|[量化误差与推理预算](sprout/studio/edge.py)|
+|125–134|[检索、工具约束与记忆](sprout/studio/agents.py)|
+|135–144|[状态预测与虚拟环境](sprout/studio/world.py)|
+|145–154|[采集、评估、成本与交付](sprout/studio/delivery.py)|
+
+安装本仓库的 PyTorch 依赖后，可再运行如下检查。它们不下载权重、不更新参数，不需要 GPU。
+
+```bash
+python -m sprout.studio.preference
+python -m sprout.studio.tiny_vlm
+python -m unittest -v test_studio
+```
+
+[偏好目标](sprout/studio/preference.py)验证梯度方向、冻结参考、负优势截断和常数组。[TinyVLM](sprout/studio/tiny_vlm.py)将两个 16×16 合成图案投影到冻结的手写 SproutLM，验证换图、因果隔离和视觉编码器梯度。随机权重只用于检查计算路径。
