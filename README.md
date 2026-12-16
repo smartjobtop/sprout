@@ -133,3 +133,18 @@ model = reload("direct32", 4, Path("scale/direct32_4.safetensors"))
 ```
 
 从源码研究实验时，依次阅读 fit 中的监督损失、PackedLinear 的存储方式和 measure 的计时区间。run(folder, "cuda", progress) 需要一个尚未创建的输出目录，回调依次收到阶段、步、学习率、损失、可选验证损失。训练输出的原始学生文件可用 variant 和 serialize 生成各位宽文件。请把独立评估材料与训练程序分开。
+
+## 从基础张量手写 SproutLM
+
+在仓库根目录装好上文依赖后，执行 `python -m sprout.hand 1`。把最后一个数字换成 1 到 20，分别对应[学习中心第 55–74 课](https://learn.smartjob.top/#course/55)的独立练习。命令只做前向、梯度或对照检查，无需下载权重。先预测输出，再打开 [20 个小实验](sprout/hand/__main__.py)，逐个改输入复算。
+
+| 实验 | 文件 | 检查方法 |
+|---|---|---|
+| 1–6 | [微分、网络与计数](sprout/hand/basics.py)、[分词](sprout/hand/tokenizer.py) | 改斜率，检查梯度，合并后还原原文 |
+| 7–12 | [注意力、旋转、归一化和门控](sprout/hand/layers.py) | 改后文不应改变前缀输出 |
+| 13–17 | [完整模型](sprout/hand/model.py)、[生成](sprout/hand/generate.py) | 逐字缓存和整段计算的误差应很小 |
+| 18–20 | [训练和复验](sprout/hand/train.py) | 四档参数计数、同权重对照 |
+
+`python -m unittest test_hand -v` 检查基础实现。核心网络只依赖 PyTorch。第 20 个实验和 `python -m sprout.hand.train` 会用上文 MiniMind 3 作为参考实现。两者共享参数命名，实验把同一组参数放进两份实现，比较验证集上的 logits。拿到工厂基础档权重后可运行 `python -m sprout.hand.train --weights best.safetensors`，请先独立核对工单上的文件摘要。此命令只做复验。
+
+训练入口是 train.py 的 run，由工厂在一张自有 CUDA 卡上调用。四档共用字符编码、批次顺序和预算，分别初始化。只保存基础档检查点。1M、10M、50M 是近似名称，后面三档仅作容量实验。合成短句的分数不能代表通用问答能力。
