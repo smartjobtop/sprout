@@ -151,7 +151,7 @@ model = reload("direct32", 4, Path("scale/direct32_4.safetensors"))
 
 ## 模型工程实验 · 75–154
 
-在仓库根目录运行，建议 Python 3.11 或 3.12。八十个小实验只用标准库，每行依次输出输入、中间值和结果。编辑 [studio](sprout/studio) 中对应函数或输入列表，即可复算。数值例子和模拟场景不代表设备测试、训练成绩或业务承诺。
+在仓库根目录运行，建议 Python 3.11 或 3.12。另有[十二个入门演算](sprout/studio/foundations.py)对应第 1、2、4–7、9、10、12、13、16、17 课。共九十二个小实验只用标准库，每行依次输出输入、中间值和结果。编辑 [studio](sprout/studio) 中对应函数或输入列表，即可复算。数值例子和模拟场景不代表设备测试、训练成绩或业务承诺。
 
 ```bash
 python -m sprout.studio 75

@@ -13,6 +13,8 @@ MODULES = [
     "world",
     "delivery",
 ]
+INTRO = (1, 2, 4, 5, 6, 7, 9, 10, 12, 13, 16, 17)
+LESSONS = INTRO + tuple(range(75, 155))
 LABS = {}
 
 
@@ -27,9 +29,9 @@ def lab(number, inputs):
 
 
 def evaluate(number):
-    if not 75 <= number <= 154:
+    if number not in LESSONS:
         raise ValueError(number)
-    module = MODULES[(number - 75) // 10]
+    module = "foundations" if number in INTRO else MODULES[(number - 75) // 10]
     import_module(f"{__name__}.{module}")
     fn, xs = LABS[number]
     points = []

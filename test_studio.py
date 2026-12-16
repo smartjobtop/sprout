@@ -7,6 +7,18 @@ import unittest
 from pathlib import Path
 
 EXPECTED = {
+    1: [0, 1, 2, 2],
+    2: [0, 1, 2, 2],
+    4: [1, 1, 1, 0],
+    5: [0, 0, 0, 0, 1],
+    6: [1, 1, 2, 3],
+    7: [0, 0, 1, 0],
+    9: [1, 0.925, 0.85, 0.775, 0.7],
+    10: [0, 0, 0, 0],
+    12: [1, 0.888889, 0.8, 0.666667],
+    13: [2, 3, 4, 5],
+    16: [0, 0, 0, 0, 1],
+    17: [1, 0, 0, 0],
     75: [1536, 3072, 6144, 12288],
     76: [0, 1, 1, 2, 2],
     77: [0, 0.14285714, 0.33333333, 0.6, 1],
@@ -92,7 +104,9 @@ EXPECTED = {
 
 class LessonTest(unittest.TestCase):
     def test_coverage(self):
-        self.assertEqual(list(EXPECTED), list(range(75, 155)))
+        self.assertEqual(
+            list(EXPECTED), [1, 2, 4, 5, 6, 7, 9, 10, 12, 13, 16, 17, *range(75, 155)]
+        )
 
 
 def run_example(n):
